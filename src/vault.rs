@@ -32,7 +32,7 @@ impl Keyring {
 fn problem(what: &str, error: Error) -> Problem {
     Problem::new(
         ProblemKind::NotAllowed,
-        format!("{what}: {error}"),
+        format!("{what}: {}.", error.to_string().trim_end_matches('.')),
         "Check that the system keyring is unlocked.",
     )
 }

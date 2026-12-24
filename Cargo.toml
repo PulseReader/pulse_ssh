@@ -2,9 +2,19 @@
 name = "pulse_ssh"
 version = "0.1.0"
 edition = "2024"
-description = "SSH for PulseReader, starting with passwords kept in the system keyring"
+description = "SSH for PulseReader: servers, host key checks, sign-in and remote files"
 publish = false
 
 [dependencies]
 pulse_core = { git = "ssh://git@github.com/PulseReader/pulse_core.git", branch = "main" }
+pulse_sources = { git = "ssh://git@github.com/PulseReader/pulse_sources.git", branch = "main" }
 keyring = "4.2"
+futures-util = "0.3"
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "kex-mlkem", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+russh-sftp = "4"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+flate2 = "1"
+pulse_engine = { git = "ssh://git@github.com/PulseReader/pulse_engine.git", branch = "main" }
+tokio = { version = "1", features = ["full"] }
