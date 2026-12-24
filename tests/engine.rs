@@ -12,7 +12,8 @@ use std::{
 
 use common::*;
 use pulse_core::{
-    Answer, Load, Location, Problem, Question, Row, Secret, SessionId, SignIn, Status, UNMAPPED,
+    Answer, Load, Location, Problem, Question, Row, Secret, SessionId, SignIn, SourceId, Status,
+    UNMAPPED,
 };
 use pulse_engine::{
     Command, Engine, Update, everything,
@@ -101,6 +102,16 @@ impl Front {
             self.messages(),
             self.statuses
         );
+    }
+
+    fn source_shown(&self) -> SourceId {
+        self.rows
+            .iter()
+            .find_map(|row| match row {
+                Row::Line { line, .. } => Some(line.id.source),
+                Row::Marker { .. } => None,
+            })
+            .unwrap()
     }
 
     fn messages(&self) -> Vec<String> {
@@ -253,6 +264,41 @@ fn a_remote_log_is_followed_through_rotation_and_a_lost_connection() {
         "fourth",
         "while away",
     ]);
+    assert_eq!(front.questions.len(), asked);
+
+    let source = front.source_shown();
+    assert!(server.open() > 0);
+    front.send(Command::Disconnect { session, source });
+    front.wait("the disconnect", |u, _| {
+        matches!(
+            u,
+            Update::Status {
+                status: Status::Disconnected,
+                ..
+            }
+        )
+        .then_some(())
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while server.open() > 0 {
+        assert!(Instant::now() < deadline, "the connection stayed open");
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(front.messages().len(), 7);
+    append(&live, "8000 INFO after disconnect\n");
+
+    front.send(Command::TryNow { session, source });
+    front.until(&[
+        "oldest",
+        "older",
+        "first",
+        "second",
+        "third",
+        "fourth",
+        "while away",
+        "after disconnect",
+    ]);
+    assert!(server.open() > 0);
     assert_eq!(front.questions.len(), asked);
     assert!(front.engine.stop(Duration::from_secs(5)));
 }

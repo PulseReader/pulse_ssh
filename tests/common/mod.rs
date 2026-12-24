@@ -419,6 +419,11 @@ impl TestServer {
         }
     }
 
+    pub fn open(&self) -> usize {
+        let links = self.links.lock().unwrap();
+        links.iter().filter(|link| !link.is_finished()).count()
+    }
+
     pub fn restore(&self) {
         self.down.store(false, Ordering::SeqCst);
     }
