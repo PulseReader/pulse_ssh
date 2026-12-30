@@ -1,6 +1,16 @@
-# pulse_ssh
+<p align="center">
+  <img src="docs/logo.svg" alt="PulseReader logo" width="96">
+</p>
 
-SSH for PulseReader: it signs in to a server and reads log files over SFTP. It never writes to the server and runs no commands there.
+<h1 align="center">pulse_ssh</h1>
+
+<p align="center">SSH for <a href="https://github.com/PulseReader/pulse_app">PulseReader</a>: host key checks, sign-in, saved passwords and reading log files over SFTP.</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/PulseReader/pulse_app/main/docs/ssh.png" alt="PulseReader's form for connecting to a server with an SSH agent, a key file or a password" width="80%">
+</p>
+
+It never writes to the server and runs no commands there.
 
 ```rust
 let client = SshClient::new();
