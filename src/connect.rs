@@ -8,8 +8,8 @@ use std::{
 
 use pulse_core::{Answer, Ask, Problem, ProblemKind, Question, Server, SignIn};
 use russh::{
-    MethodKind, MethodSet,
-    client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse},
+    Channel, MethodKind, MethodSet,
+    client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse, Msg},
     keys::{
         self, Algorithm, HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKey,
         PublicKeyOrCertificate, agent::client::AgentClient, known_hosts,
@@ -94,6 +94,10 @@ pub(crate) struct Link {
 impl Link {
     pub fn closed(&self) -> bool {
         self.handle.is_closed()
+    }
+
+    pub async fn session(&self) -> Option<Channel<Msg>> {
+        self.handle.channel_open_session().await.ok()
     }
 
     pub async fn open(
@@ -215,6 +219,16 @@ fn route(
         });
     }
     Ok(())
+}
+
+pub(crate) fn trusted(setup: &Setup, host: &str, port: u16) -> bool {
+    let host = host.to_lowercase();
+    [Some(setup.known_hosts()), setup.system_hosts.clone()]
+        .into_iter()
+        .flatten()
+        .any(|path| {
+            known_hosts::known_host_keys_path(&host, port, path).is_ok_and(|keys| !keys.is_empty())
+        })
 }
 
 fn recorded(setup: &Setup, hop: &Hop) -> Result<Vec<(usize, PublicKey)>, Problem> {

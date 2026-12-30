@@ -30,6 +30,7 @@ fn a_new_server_is_shown_before_anything_is_sent() {
     let server = TestServer::start(&home, words());
     let client = client(&home);
     let target = server.server(SignIn::Password);
+    assert!(!client.trusts(&target));
 
     let refusing = Asked::default();
     assert_eq!(
@@ -50,9 +51,11 @@ fn a_new_server_is_shown_before_anything_is_sent() {
             .to_string()
     );
 
+    assert!(!client.trusts(&target));
     let trusting = Asked::trusting(Some(PASSWORD));
     client.connect(&target, &trusting).unwrap();
     assert_eq!(trusting.count(), 2);
+    assert!(client.trusts(&target));
     let again = Asked::trusting(Some(PASSWORD));
     client.connect(&target, &again).unwrap();
     assert_eq!(again.count(), 1);

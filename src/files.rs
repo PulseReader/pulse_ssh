@@ -9,15 +9,15 @@ use std::{
 
 use futures_util::future::join_all;
 use pulse_core::{
-    FileInfo, FileSet, Millis, Place, Problem, ProblemKind, Reader, Server, base_name,
-    unpacked_name,
+    FileInfo, FileSet, IndexRequest, Millis, Offer, Place, Problem, ProblemKind, Reader, Server,
+    base_name, unpacked_name,
 };
 use russh_sftp::{
     client::error::Error,
     protocol::{FileAttributes, OpenFlags, SftpHandle, StatusCode},
 };
 
-use crate::{client::Setup, connect::Link};
+use crate::{client::Setup, connect::Link, index};
 
 const LISTED_FOR: Duration = Duration::from_secs(1);
 const CHUNK: usize = 64 * 1024;
@@ -449,6 +449,20 @@ impl Reader for SshReader {
 
     fn wait(&mut self, longest: Duration) {
         thread::sleep(longest);
+    }
+
+    fn index(&mut self, file: &FileInfo, request: &IndexRequest) -> Result<Offer, Problem> {
+        if unpacked_name(&file.name) != file.name {
+            return Ok(Offer::No);
+        }
+        let remote = &self.remote;
+        Ok(index::open(
+            &remote.setup,
+            &remote.link,
+            &remote.name,
+            &file.path,
+            request,
+        ))
     }
 
     fn unpacked_size(&mut self, file: &FileInfo) -> Result<Option<u64>, Problem> {

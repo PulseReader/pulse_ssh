@@ -6,7 +6,7 @@ use tokio::runtime::{Builder, Runtime};
 
 use crate::{
     config::{SshConfig, expand},
-    connect::Link,
+    connect::{Link, trusted},
     files::SshPlace,
 };
 
@@ -51,6 +51,10 @@ impl SshClient {
 
     pub fn at(home: impl Into<PathBuf>, user: impl Into<String>) -> Self {
         Self::with(home.into(), None, user.into(), None)
+    }
+
+    pub fn trusts(&self, server: &Server) -> bool {
+        trusted(&self.setup, &server.host, server.port)
     }
 
     fn with(

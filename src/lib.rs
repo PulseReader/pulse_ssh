@@ -2,6 +2,7 @@ mod client;
 mod config;
 mod connect;
 mod files;
+mod index;
 mod remember;
 mod vault;
 
