@@ -26,7 +26,7 @@ fn account(server: &Server, question: &Question) -> Option<String> {
     match question {
         Question::Password { .. } => Some(password_account(server)),
         Question::Passphrase { key } => Some(passphrase_account(key)),
-        Question::TrustServer { .. } => None,
+        Question::TrustServer { .. } | Question::SecretKey { .. } => None,
     }
 }
 
