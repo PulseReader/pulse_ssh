@@ -204,7 +204,7 @@ fn a_remote_log_is_followed_through_rotation_and_a_lost_connection() {
 
     front.send(Command::AddRemote {
         project: UNMAPPED,
-        server: "test".into(),
+        location: Location::Server("test".into()),
         sets,
         load: Load::Everything,
     });

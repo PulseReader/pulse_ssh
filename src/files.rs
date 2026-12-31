@@ -9,8 +9,8 @@ use std::{
 
 use futures_util::future::join_all;
 use pulse_core::{
-    FileInfo, FileSet, IndexRequest, Millis, Offer, Place, Problem, ProblemKind, Reader, Server,
-    base_name, unpacked_name,
+    FileInfo, FileSet, IndexRequest, Listed, Millis, Offer, Place, Problem, ProblemKind, Reader,
+    Server, base_name, unpacked_name,
 };
 use russh_sftp::{
     client::error::Error,
@@ -29,6 +29,11 @@ struct Remote {
     link: Arc<Link>,
     name: Arc<str>,
     address: Arc<str>,
+}
+
+enum Found {
+    Folder(String),
+    File(FileInfo),
 }
 
 pub(crate) struct SshPlace {
@@ -50,6 +55,10 @@ impl SshPlace {
 
 impl Place for SshPlace {
     fn list(&self, folder: &str) -> Result<Vec<FileInfo>, Problem> {
+        Ok(self.browse(folder)?.files)
+    }
+
+    fn browse(&self, folder: &str) -> Result<Listed, Problem> {
         self.remote.list(folder, |_| true)
     }
 
@@ -136,7 +145,7 @@ impl Remote {
         Problem::new(kind, what, next)
     }
 
-    fn list(&self, folder: &str, wanted: impl Fn(&str) -> bool) -> Result<Vec<FileInfo>, Problem> {
+    fn list(&self, folder: &str, wanted: impl Fn(&str) -> bool) -> Result<Listed, Problem> {
         let folder = self.resolve(folder);
         self.setup
             .runtime
@@ -144,11 +153,7 @@ impl Remote {
             .map_err(|error| self.problem(&folder, &error))
     }
 
-    async fn entries(
-        &self,
-        folder: &str,
-        wanted: impl Fn(&str) -> bool,
-    ) -> Result<Vec<FileInfo>, Error> {
+    async fn entries(&self, folder: &str, wanted: impl Fn(&str) -> bool) -> Result<Listed, Error> {
         let sftp = &self.link.sftp;
         let handle = sftp.opendir(folder).await?.handle;
         let mut found = Vec::new();
@@ -167,10 +172,13 @@ impl Remote {
             let name = String::from_utf8(entry.filename.as_bytes().to_vec()).ok()?;
             (name != "." && name != ".." && wanted(&name)).then_some((name, entry.attrs))
         });
-        let files = join_all(looked.map(|(name, mut attrs)| async move {
+        let found = join_all(looked.map(|(name, mut attrs)| async move {
             let path = join(folder, &name);
             if attrs.is_symlink() {
                 attrs = sftp.stat(path.as_str()).await.ok()?.attrs;
+            }
+            if attrs.is_dir() {
+                return Some(Found::Folder(name));
             }
             if !attrs.is_regular() {
                 return None;
@@ -187,12 +195,19 @@ impl Remote {
                     Err(_) => {}
                 }
             }
-            Some(info(path, name, &attrs, can_read))
+            Some(Found::File(info(path, name, &attrs, can_read)))
         }))
         .await;
-        let mut files: Vec<FileInfo> = files.into_iter().flatten().collect();
+        let (mut folders, mut files) = (Vec::new(), Vec::new());
+        for one in found.into_iter().flatten() {
+            match one {
+                Found::Folder(name) => folders.push(name),
+                Found::File(file) => files.push(file),
+            }
+        }
+        folders.sort_by(|a, b| (a.starts_with('.'), a).cmp(&(b.starts_with('.'), b)));
         files.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(files)
+        Ok(Listed { folders, files })
     }
 
     async fn open(&self, path: &str) -> Result<SftpHandle, Error> {
@@ -416,7 +431,7 @@ impl Reader for SshReader {
             .list(&self.folder, |found| base_name(found) == name)
         {
             Err(problem) if problem.kind == ProblemKind::NotFound => Vec::new(),
-            listed => listed?,
+            listed => listed?.files,
         };
         self.listed = Some((Instant::now(), files.clone()));
         Ok(files)

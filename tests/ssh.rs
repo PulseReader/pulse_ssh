@@ -359,6 +359,16 @@ fn folders_are_listed_with_what_can_be_read() {
     assert_eq!(files[0].path, format!("{}/app.log", logs.display()));
     assert_eq!(files, place.list("logs/").unwrap());
     assert_eq!(kind(place.list("/nowhere/at/all")), ProblemKind::NotFound);
+
+    fs::create_dir(logs.join(".hidden")).unwrap();
+    symlink(logs.join("older"), logs.join("linked")).unwrap();
+    fs::write(logs.join("older").join("old.log"), "then\n").unwrap();
+    let inside = place.browse("~/logs").unwrap();
+    assert_eq!(inside.folders, ["linked", "older", ".hidden"]);
+    assert_eq!(inside.files, files);
+    let older = place.browse("logs/linked").unwrap();
+    assert!(older.folders.is_empty());
+    assert_eq!(older.files[0].name, "old.log");
 }
 
 #[test]
